@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lunar New Year - Year of the Monkey</title>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <style>
+    :root {
+      --tet-red: #d32f2f;
+      --tet-dark: #8e1a1a;
+      --mai-yellow: #ffcc00;
+      --bg-gold: #ffd700;
+    }
+
+    body {
+      background-color: var(--bg-gold);
+      background-image: radial-gradient(rgba(211, 47, 47, 0.1) 1px, transparent 1px);
+      background-size: 40px 40px;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+      perspective: 2000px;
+    }
+
+    /* GALLOPING HORSES */
+    .horse-container { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+    .galloping-horse {
+      position: absolute; width: 70px; opacity: 0.8;
+      filter: drop-shadow(0 5px 10px rgba(0,0,0,0.15));
+      animation: gallop var(--speed) linear infinite;
+      left: -120px;
+    }
+    @keyframes gallop {
+      0% { left: -120px; transform: translateY(0); }
+      25% { transform: translateY(-15px); }
+      50% { transform: translateY(0); }
+      75% { transform: translateY(-15px); }
+      100% { left: 110vw; transform: translateY(0); }
+    }
+
+    /* ENVELOPE (Sandwich Fix) */
+    .envelope-wrapper {
+      position: relative;
+      width: 200px; height: 280px;
+      cursor: pointer; transform-style: preserve-3d;
+      z-index: 10;
+    }
+
+    .envelope {
+      position: relative; width: 100%; height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.8s cubic-bezier(0.2, 1, 0.3, 1);
+    }
+
+    .envelope-back {
+      position: absolute; inset: 0;
+      background: var(--tet-dark); border-radius: 12px;
+      box-shadow: 0 35px 70px rgba(0,0,0,0.35);
+      z-index: 1; transform: translateZ(-5px);
+    }
+
+    .front-cover {
+      position: absolute; inset: 0;
+      background: linear-gradient(to bottom, var(--tet-red), var(--tet-dark));
+      border-radius: 12px; z-index: 5;
+      display: flex; justify-content: center; align-items: center;
+      transform: translateZ(5px);
+    }
+
+    .seal {
+      width: 65px; height: 65px;
+      background: radial-gradient(circle, #fff, var(--mai-yellow));
+      border-radius: 50%;
+      display: flex; justify-content: center; align-items: center;
+      font-weight: bold; color: var(--tet-dark);
+      border: 3px solid #fff; box-shadow: 0 4px 15px rgba(0,0,0,0.25);
+    }
+
+    .flap {
+      position: absolute; top: 0; width: 100%; height: 125px;
+      background: var(--tet-dark);
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+      -webkit-clip-path: polygon(0 0, 100% 0, 50% 100%);
+      z-index: 6; transform-origin: top;
+      transition: transform 0.6s ease;
+      display: flex; justify-content: center; padding-top: 15px;
+      transform: translateZ(5.1px);
+    }
+    .flap::after { content: "福"; color: var(--mai-yellow); font-size: 2.8rem; }
+
+    .card {
+      position: absolute; top: 15px; left: 10px; right: 10px; bottom: 10px;
+      background: white; border-radius: 8px; z-index: 2;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      transition: transform 0.9s cubic-bezier(0.34, 1.56, 0.64, 1);
+      border: 1px solid #ddd; transform: translateZ(0px);
+    }
+    .card h2 { margin: 0; color: var(--tet-red); font-size: 2rem; }
+    .card p { font-weight: 800; color: #444; margin-top: 10px; font-size: 1rem; }
+
+    .envelope.open .flap { transform: rotateX(175deg) translateZ(5.1px); z-index: 1; }
+    .envelope.open .card { transform: translateY(-170px) translateZ(20px); z-index: 10; }
+
+    /* POPUP */
+    #popup {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.75); display: none;
+      justify-content: center; align-items: center;
+      z-index: 100; backdrop-filter: blur(8px);
+    }
+    .modal {
+      background: white; padding: 30px; border-radius: 20px;
+      text-align: center; max-width: 85%;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+      border: 5px solid var(--mai-yellow);
+      transform: scale(0.8);
+      animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+    @keyframes popIn { to { transform: scale(1); } }
+
+    .btn-text {
+      display: inline-block; margin-top: 20px;
+      padding: 15px 30px; background: var(--tet-red);
+      color: white; text-decoration: none; border-radius: 50px;
+      font-weight: bold; font-size: 1.1rem;
+    }
+
+    /* ZODIAC INFO CARD */
+    #infoCard {
+      position: fixed; bottom: -350px; left: 0; width: 100%;
+      background: white; border-top: 6px solid var(--mai-yellow);
+      border-radius: 30px 30px 0 0;
+      padding: 40px 20px; box-sizing: border-box;
+      text-align: center; z-index: 200;
+      transition: bottom 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 -10px 30px rgba(0,0,0,0.2);
+    }
+    #infoCard.visible { bottom: 0; }
+    .close-info {
+      position: absolute; top: 15px; right: 20px;
+      background: #eee; border: none; border-radius: 50%;
+      width: 30px; height: 30px; cursor: pointer;
+    }
+
+    .info-btn {
+      position: fixed; bottom: 20px; right: 20px;
+      width: 45px; height: 45px; background: white;
+      border-radius: 50%; display: flex; justify-content: center;
+      align-items: center; font-weight: bold; color: var(--tet-red);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2); cursor: pointer;
+      z-index: 50; border: none; font-size: 1.2rem;
+    }
+
+    .petal {
+      position: absolute; background: #ffeb3b;
+      border-radius: 150% 0 150% 0; width: 12px; height: 12px;
+      z-index: 1; animation: fall var(--d) linear infinite;
+    }
+    @keyframes fall {
+      0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<audio id="bgMusic" loop>
+  <source src="music.mp3" type="audio/mpeg">
+</audio>
+
+<div class="horse-container" id="horseLayer"></div>
+
+<div class="envelope-wrapper" onclick="toggle()">
+  <div class="envelope" id="env">
+    <div class="flap"></div>
+    <div class="envelope-back"></div>
+    <div class="front-cover"><div class="seal">福</div></div>
+    <div class="card">
+      <h2>🧧 $100</h2>
+      <p>Happy New Year Bear!</p>
+    </div>
+  </div>
+</div>
+
+<p id="txt" style="margin-top:40px; color:var(--tet-dark); font-weight:900;">TAP TO OPEN YOUR GIFT!</p>
+
+<button class="info-btn" onclick="toggleInfo(event)">i</button>
+
+<div id="infoCard">
+  <button class="close-info" onclick="toggleInfo(event)">✕</button>
+  <h2 style="color: var(--tet-red); margin: 0;">Year of the Monkey 🐒</h2>
+  <p style="font-size: 1.1rem; color: #444; line-height: 1.6; margin-top: 15px;">
+    Deanna, did you know that people born in the <strong>Year of the Monkey</strong> are known for being incredibly clever, cheerful, and creative? They are natural problem solvers with a magnetic personality!
+  </p>
+  <p style="font-style: italic; color: var(--tet-dark);">Have a prosperous year!</p>
+</div>
+
+<div id="popup">
+  <div class="modal">
+    <h2 style="color: var(--tet-red); margin-top: 0;">🧧 New Year Gift for Deanna!</h2>
+    <p>To receive your gift, text me honey:</p>
+    <p style="font-weight: bold; font-size: 1.3rem; color: var(--tet-dark);">"Happy Lunar New Year Honey"</p>
+    <a href="sms:+19174766017?body=Happy%20Lunar%20New%20Year%20Honey" class="btn-text">Click To Text📱</a>
+  </div>
+</div>
+
+<script>
+  const music = document.getElementById('bgMusic');
+
+  // Start music on user interaction
+  function startMusic() {
+    music.play().catch(e => console.log("Music play blocked by browser."));
+  }
+
+  function fireConfetti() {
+    confetti({
+      particleCount: 200,
+      spread: 90,
+      origin: { y: 0.7 },
+      colors: ['#ffd700', '#ff0000', '#ffffff']
+    });
+  }
+
+  function toggleInfo(e) {
+    e.stopPropagation();
+    startMusic(); // Triggers play
+    document.getElementById('infoCard').classList.toggle('visible');
+  }
+
+  const horseLayer = document.getElementById('horseLayer');
+  function createHorse() {
+    const h = document.createElement('img');
+    h.src = 'firehorse-removebg-preview.png';
+    h.className = 'galloping-horse';
+    h.style.top = (10 + Math.random() * 70) + '%';
+    h.style.setProperty('--speed', (5 + Math.random() * 5) + 's');
+    horseLayer.appendChild(h);
+    h.addEventListener('animationend', () => h.remove());
+  }
+  setInterval(createHorse, 2500);
+
+  for(let i=0; i<30; i++){
+    const p = document.createElement('div');
+    p.className = 'petal';
+    p.style.left = Math.random()*100+'vw';
+    p.style.setProperty('--d', (4+Math.random()*6)+'s');
+    p.style.animationDelay = Math.random()*5+'s';
+    document.body.appendChild(p);
+  }
+
+  function toggle() {
+    startMusic(); // Triggers play
+    const env = document.getElementById('env');
+    const txt = document.getElementById('txt');
+    if(!env.classList.contains('open')) {
+      env.classList.add('open');
+      txt.innerText = "GONG XI FA CAI DEANNA!";
+      setTimeout(fireConfetti, 500);
+      setTimeout(() => {
+        document.getElementById('popup').style.display = 'flex';
+      }, 2000);
+    }
+  }
+
+  document.getElementById('popup').onclick = function(e) {
+    if(e.target === this) this.style.display = 'none';
+  };
+</script>
+</body>
+</html>
